@@ -1,8 +1,8 @@
-package com.guojiang.aop;
+package com.guojiang.guoaicodemother.aop;
 
 
 import cn.hutool.core.util.ObjectUtil;
-import com.guojiang.annotation.AuthCheck;
+import com.guojiang.guoaicodemother.annotation.AuthCheck;
 import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;

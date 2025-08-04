@@ -1,4 +1,4 @@
-package com.guojiang.annotation;
+package com.guojiang.guoaicodemother.annotation;
 
 
 import java.lang.annotation.ElementType;
