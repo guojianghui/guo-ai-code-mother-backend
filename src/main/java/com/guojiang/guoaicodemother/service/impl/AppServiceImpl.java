@@ -1,0 +1,352 @@
+package com.guojiang.guoaicodemother.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.guojiang.guoaicodemother.common.DeleteRequest;
+import com.guojiang.guoaicodemother.exception.BusinessException;
+import com.guojiang.guoaicodemother.exception.ErrorCode;
+import com.guojiang.guoaicodemother.exception.ThrowUtils;
+import com.guojiang.guoaicodemother.mapper.AppMapper;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppAddRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppAdminUpdateRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
+import com.guojiang.guoaicodemother.model.entity.App;
+import com.guojiang.guoaicodemother.model.entity.User;
+import com.guojiang.guoaicodemother.model.enums.CodeGenTypeEnum;
+import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
+import com.guojiang.guoaicodemother.model.vo.userVo.UserVO;
+import com.guojiang.guoaicodemother.service.AppService;
+import com.guojiang.guoaicodemother.service.UserService;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.spring.service.impl.ServiceImpl;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static com.guojiang.guoaicodemother.constant.AppConstant.GOOD_APP_PRIORITY;
+import static com.guojiang.guoaicodemother.constant.AppConstant.USER_DEFAULT_PAGE_SIZE;
+
+/**
+ * 应用 服务实现层。
+ */
+@Service
+public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppService {
+
+    @Resource
+    private UserService userService;
+
+    /**
+     * 创建应用
+     *
+     * @param appAddRequest
+     * @param request
+     * @return
+     */
+    @Override
+    public long addApp(AppAddRequest appAddRequest, HttpServletRequest request) {
+        String initPrompt = appAddRequest.getInitPrompt();
+        if (StrUtil.isBlank(initPrompt)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求参数错误");
+        }
+        User loginUser = userService.getLoginUser(request);
+        App app = new App();
+        BeanUtil.copyProperties(appAddRequest, app); // 将请求参数复制到实体类中
+        app.setUserId(loginUser.getId());
+        // 应用名称默认前十二个字符
+        app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
+        // 暂时设置为多文件生成
+        app.setCodeGenType(CodeGenTypeEnum.MULTI_FILE.getValue());
+        app.setPriority(0); // 默认非精选
+        boolean result = save(app);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
+        return app.getId();
+    }
+
+    /**
+     * 更新自己的应用
+     *
+     * @param appUpdateRequest
+     * @param request
+     * @return
+     */
+    @Override
+    public boolean updateMyApp(AppUpdateRequest appUpdateRequest, HttpServletRequest request) {
+        if (appUpdateRequest.getId() == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求参数错误");
+        }
+        User loginUser = userService.getLoginUser(request);
+        App oldApp = getById(appUpdateRequest.getId());
+        if (oldApp == null || !oldApp.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "应用不存在或无权修改！");
+        }
+        App app = new App();
+        BeanUtil.copyProperties(appUpdateRequest, app);
+        app.setEditTime(LocalDateTime.now());
+        boolean result = updateById(app);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
+        return true;
+    }
+
+    /**
+     * 删除自己的应用
+     *
+     * @param deleteRequest
+     * @param request
+     * @return
+     */
+    @Override
+    public boolean deleteMyApp(DeleteRequest deleteRequest, HttpServletRequest request) {
+        if (deleteRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求参数错误");
+        }
+        User loginUser = userService.getLoginUser(request);
+        App oldApp = getById(deleteRequest.getId());
+        if (oldApp == null || !oldApp.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "应用不存在或无权删除！");
+        }
+        boolean result = removeById(deleteRequest.getId());
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
+        return result;
+    }
+
+    /**
+     * 获取应用视图
+     *
+     * @param app
+     * @return
+     */
+    @Override
+    public AppVO getAppVO(App app) {
+        if (app == null) {
+            return null;
+        }
+        AppVO appVO = new AppVO();
+        BeanUtil.copyProperties(app, appVO);
+        Long userId = app.getUserId();
+        if (userId != null) {
+            User user = userService.getById(userId);
+            UserVO userVO = userService.getUserVO(user);
+            appVO.setUserVO(userVO);
+        }
+        return appVO;
+    }
+
+    /**
+     * 获取应用封装列表
+     *
+     * @param appList
+     * @return
+     */
+    @Override
+    public List<AppVO> getAppVOList(List<App> appList) {
+        // 如果 appList 为空，则直接返回空列表
+        if (CollUtil.isEmpty(appList)) return new ArrayList<>();
+        // 将需要查询的 userId 提取到 Set 集合中去重
+        Set<Long> userIdSet = appList.stream()
+                .map(App::getUserId)
+                .collect(Collectors.toSet());
+        // 根据 userIdSet 查询出所有用户
+        // 通过 Stream 流收集到 Map 中【key => userId，value => userVO】，方便后续获取用户信息
+        Map<Long, UserVO> userVOMap = userService.listByIds(userIdSet).stream()
+                .collect(Collectors.toMap(User::getId, userService::getUserVO));
+        // 处理 appList 的流，将 app 转换为 appVO
+        return appList.stream().map(app -> {
+            AppVO appVO = getAppVO(app);
+            // 根据处理好的 userVOMap 设置用户信息
+            appVO.setUserVO(userVOMap.get(app.getUserId()));
+            return appVO;
+        }).collect(Collectors.toList());
+    }
+
+    /**
+     * 构建查询请求
+     *
+     * @param appQueryRequest
+     * @return
+     */
+    @Override
+    public QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest) {
+        Long id = appQueryRequest.getId();
+        String appName = appQueryRequest.getAppName();
+        String cover = appQueryRequest.getCover();
+        String initPrompt = appQueryRequest.getInitPrompt();
+        String codeGenType = appQueryRequest.getCodeGenType();
+        String deployKey = appQueryRequest.getDeployKey();
+        Integer priority = appQueryRequest.getPriority();
+        Long userId = appQueryRequest.getUserId();
+        String sortField = appQueryRequest.getSortField();
+        String sortOrder = appQueryRequest.getSortOrder();
+        return QueryWrapper.create()
+                .eq("id", id)
+                .like("appName", appName)
+                .like("cover", cover)
+                .like("initPrompt", initPrompt)
+                .eq("codeGenType", codeGenType)
+                .eq("deployKey", deployKey)
+                .eq("priority", priority)
+                .eq("userId", userId)
+                .orderBy(sortField, "ascend".equals(sortOrder));
+    }
+
+    /**
+     * 根据 id 获取自己的应用详情
+     *
+     * @param id
+     * @param request
+     * @return
+     */
+    @Override
+    public AppVO getMyAppVOById(long id, HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        App app = getById(id);
+        if (app == null || !app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "应用不存在或无权查看");
+        }
+        return getAppVO(app);
+    }
+
+    /**
+     * 分页获取自己的应用列表
+     *
+     * @param appQueryRequest
+     * @param request
+     * @return
+     */
+    @Override
+    public Page<AppVO> listMyAppVOByPage(AppQueryRequest appQueryRequest, HttpServletRequest request) {
+        long pageNum = appQueryRequest.getPageNum();
+        long pageSize = appQueryRequest.getPageSize();
+        // 限制每页最多查询 20 个应用
+        ThrowUtils.throwIf(pageSize > USER_DEFAULT_PAGE_SIZE, ErrorCode.PARAMS_ERROR
+                , "每页最多查询 " + USER_DEFAULT_PAGE_SIZE + " 个应用");
+        // 只查询当前用户创建的应用
+        User loginUser = userService.getLoginUser(request);
+        appQueryRequest.setUserId(loginUser.getId());
+        QueryWrapper queryWrapper = getQueryWrapper(appQueryRequest);
+        // 分页查询
+        Page<App> appPage = page(Page.of(pageNum, pageSize), queryWrapper);
+        // 将 appPage 封装为 appVOPage
+        Page<AppVO> appVOPage = new Page<>(pageNum, pageSize, appPage.getTotalRow());
+        List<AppVO> appVOList = getAppVOList(appPage.getRecords());
+        appVOPage.setRecords(appVOList);
+        return appVOPage;
+    }
+
+    /**
+     * 分页获取精选应用列表
+     *
+     * @param appQueryRequest
+     * @return
+     */
+    @Override
+    public Page<AppVO> listGoodAppVOByPage(AppQueryRequest appQueryRequest) {
+        long pageNum = appQueryRequest.getPageNum();
+        long pageSize = appQueryRequest.getPageSize();
+        // 限制每页最多查询 20 个应用
+        ThrowUtils.throwIf(pageSize > USER_DEFAULT_PAGE_SIZE, ErrorCode.PARAMS_ERROR
+                , "每页最多查询 " + USER_DEFAULT_PAGE_SIZE + " 个应用");
+        // 只查询精选应用，即 priority > 99 的应用
+        QueryWrapper queryWrapper = getQueryWrapper(appQueryRequest);
+        queryWrapper.gt("priority", GOOD_APP_PRIORITY);
+        // 优先按优先级排序，优先级数值大的靠前，再按用户指定字段排序
+        // 第二个参数 false 表示降序，true 表示升序
+        queryWrapper.orderBy("priority", false)
+                .orderBy(appQueryRequest.getSortField(), "ascend".equals(appQueryRequest.getSortOrder()));
+        // 分页查询
+        Page<App> appPage = page(Page.of(pageNum, pageSize), queryWrapper);
+        // 将 appPage 封装为 appVOPage
+        Page<AppVO> appVOPage = new Page<>(pageNum, pageSize, appPage.getTotalRow());
+        List<AppVO> appVOList = getAppVOList(appPage.getRecords());
+        appVOPage.setRecords(appVOList);
+        return appVOPage;
+    }
+
+    /**
+     * 管理员删除任意应用
+     *
+     * @param deleteRequest
+     * @return
+     */
+    @Override
+    public boolean deleteAppForAdmin(DeleteRequest deleteRequest) {
+        if (deleteRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "要删除的应用 ID 为空");
+        }
+        boolean removeResult = removeById(deleteRequest.getId());
+        ThrowUtils.throwIf(!removeResult, ErrorCode.OPERATION_ERROR, "删除应用失败");
+        return true;
+    }
+
+    /**
+     * 管理员更新任意应用
+     *
+     * @param appAdminUpdateRequest
+     * @return
+     */
+    @Override
+    public boolean adminUpdateApp(AppAdminUpdateRequest appAdminUpdateRequest) {
+        long id = appAdminUpdateRequest.getId();
+        if (id <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "要更新的应用 ID 错误");
+        }
+        // 判断是否存在
+        App oldApp = getById(id);
+        ThrowUtils.throwIf(ObjectUtil.isNull(oldApp), ErrorCode.NOT_FOUND_ERROR, "要更新的应用不存在");
+        App app = new App();
+        BeanUtil.copyProperties(appAdminUpdateRequest, app);
+        // 设置管理员更新时间
+        app.setUpdateTime(LocalDateTime.now());
+        boolean updateResult = updateById(app);
+        ThrowUtils.throwIf(!updateResult, ErrorCode.OPERATION_ERROR, "更新应用失败");
+        return true;
+    }
+
+    /**
+     * 管理员分页获取应用列表
+     *
+     * @param appQueryRequest
+     * @return
+     */
+    @Override
+    public Page<AppVO> listAppVOByPageForAdmin(AppQueryRequest appQueryRequest) {
+        long pageNum = appQueryRequest.getPageNum();
+        long pageSize = appQueryRequest.getPageSize();
+        QueryWrapper queryWrapper = getQueryWrapper(appQueryRequest);
+        // 分页查询
+        Page<App> appPage = page(Page.of(pageNum, pageSize), queryWrapper);
+        // 数据封装
+        Page<AppVO> appVOPage = new Page<>(pageNum, pageSize, appPage.getTotalRow());
+        List<AppVO> appVOList = getAppVOList(appPage.getRecords());
+        appVOPage.setRecords(appVOList);
+        return appVOPage;
+    }
+
+    /**
+     * 管理员获取应用详情
+     *
+     * @param id
+     * @return
+     */
+    @Override
+    public AppVO getAppVOByIdForAdmin(long id) {
+        if (id <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "要查询的应用 ID 错误");
+        }
+        App app = getById(id);
+        if (app == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "要查询的应用不存在");
+        }
+        return getAppVO(app);
+    }
+}

@@ -1,0 +1,22 @@
+package com.guojiang.guoaicodemother.constant;
+
+/**
+ * 应用常量
+ */
+public interface AppConstant {
+
+    /**
+     * 用户查询应用默认分页大小
+     */
+    Integer USER_DEFAULT_PAGE_SIZE = 20;
+
+    /**
+     * 精选应用的优先级
+     */
+    Integer GOOD_APP_PRIORITY = 99;
+
+    /**
+     * 默认应用优先级
+     */
+    Integer DEFAULT_APP_PRIORITY = 0;
+}

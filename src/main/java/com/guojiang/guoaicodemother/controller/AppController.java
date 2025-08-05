@@ -1,0 +1,173 @@
+package com.guojiang.guoaicodemother.controller;
+
+import com.guojiang.guoaicodemother.annotation.AuthCheck;
+import com.guojiang.guoaicodemother.common.BaseResponse;
+import com.guojiang.guoaicodemother.common.DeleteRequest;
+import com.guojiang.guoaicodemother.common.ResultUtils;
+import com.guojiang.guoaicodemother.constant.UserConstant;
+import com.guojiang.guoaicodemother.exception.ErrorCode;
+import com.guojiang.guoaicodemother.exception.ThrowUtils;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppAddRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppAdminUpdateRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
+import com.guojiang.guoaicodemother.model.entity.App;
+import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
+import com.guojiang.guoaicodemother.service.AppService;
+import com.mybatisflex.core.paginate.Page;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * 应用 控制层。
+ */
+@RestController
+@RequestMapping("/app")
+public class AppController {
+
+    @Resource
+    private AppService appService;
+
+    // region 用户接口
+
+    /**
+     * 创建应用
+     *
+     * @param appAddRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/add")
+    public BaseResponse<Long> addApp(@RequestBody AppAddRequest appAddRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(appAddRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        long result = appService.addApp(appAddRequest, request);
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 更新自己的应用
+     *
+     * @param appUpdateRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/update")
+    public BaseResponse<Boolean> updateMyApp(@RequestBody AppUpdateRequest appUpdateRequest,
+                                             HttpServletRequest request) {
+        ThrowUtils.throwIf(appUpdateRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        boolean result = appService.updateMyApp(appUpdateRequest, request);
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 删除自己的应用
+     *
+     * @param deleteRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/delete")
+    public BaseResponse<Boolean> deleteMyApp(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(deleteRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        boolean result = appService.deleteMyApp(deleteRequest, request);
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 根据 id 获取应用详情
+     *
+     * @param id 应用 id
+     * @return 应用详情
+     */
+    @GetMapping("/get/vo")
+    public BaseResponse<AppVO> getAppVOById(long id, HttpServletRequest request) {
+        ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        // 获取封装类（包含用户信息）
+        return ResultUtils.success(appService.getMyAppVOById(id, request));
+    }
+
+    /**
+     * 分页获取自己的应用列表
+     *
+     * @param appQueryRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/list/my/page/vo")
+    public BaseResponse<Page<AppVO>> listMyAppVOByPage(@RequestBody AppQueryRequest appQueryRequest,
+                                                       HttpServletRequest request) {
+        ThrowUtils.throwIf(appQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.listMyAppVOByPage(appQueryRequest, request));
+    }
+
+    /**
+     * 分页获取精选应用列表
+     *
+     * @param appQueryRequest
+     * @return
+     */
+    @PostMapping("/list/good/page/vo")
+    public BaseResponse<Page<AppVO>> listGoodAppVOByPage(@RequestBody AppQueryRequest appQueryRequest) {
+        ThrowUtils.throwIf(appQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.listGoodAppVOByPage(appQueryRequest));
+    }
+
+    // endregion
+
+    // region 管理员接口
+
+    /**
+     * 管理员删除任意应用
+     *
+     * @param deleteRequest
+     * @return
+     */
+    @PostMapping("/admin/delete")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Boolean> deleteAppForAdmin(@RequestBody DeleteRequest deleteRequest) {
+        ThrowUtils.throwIf(deleteRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.deleteAppForAdmin(deleteRequest));
+    }
+
+    /**
+     * 管理员更新任意应用
+     *
+     * @param appAdminUpdateRequest
+     * @return
+     */
+    @PostMapping("/admin/update")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Boolean> adminUpdateApp(@RequestBody AppAdminUpdateRequest appAdminUpdateRequest) {
+        ThrowUtils.throwIf(appAdminUpdateRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.adminUpdateApp(appAdminUpdateRequest));
+    }
+
+    /**
+     * 管理员分页获取应用列表
+     *
+     * @param appQueryRequest
+     * @return
+     */
+    @PostMapping("/admin/list/page")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Page<AppVO>> listAppVOByPageForAdmin(@RequestBody AppQueryRequest appQueryRequest) {
+        ThrowUtils.throwIf(appQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.listAppVOByPageForAdmin(appQueryRequest));
+    }
+
+    /**
+     * 管理员根据 id 获取应用详情
+     *
+     * @param id
+     * @return
+     */
+    @GetMapping("/admin/get/vo")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<AppVO> getAppVOByIdForAdmin(long id) {
+        ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR, "请求参数错误");
+        return ResultUtils.success(appService.getAppVOByIdForAdmin(id));
+    }
+
+    // endregion
+}
