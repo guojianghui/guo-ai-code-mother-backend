@@ -4,7 +4,9 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
+import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
 import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;
@@ -25,7 +27,10 @@ import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -45,6 +50,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private AiCodeGeneratorFacade aiCodeGeneratorFacade;
 
     /**
      * 创建应用
@@ -349,4 +357,53 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         }
         return getAppVO(app);
     }
+
+    /**
+     * 对话 AI 生成代码（最核心接口）
+     *
+     * @param appId
+     * @param message
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public Flux<ServerSentEvent<String>> chatToGenCode(Long appId, String message, User loginUser) {
+        // 1. 校验参数合法性
+        ThrowUtils.throwIf(ObjectUtil.isNull(appId) || appId <= 0, ErrorCode.PARAMS_ERROR, "应用 ID 错误");
+        ThrowUtils.throwIf(ObjectUtil.isNull(message), ErrorCode.PARAMS_ERROR, "对话消息不能为空");
+        // 2. 查询应用信息
+        App app = getById(appId);
+        // 3. 校验应用不能为空；权限校验，仅本人可以和自己的应用对话
+        ThrowUtils.throwIf(ObjectUtil.isNull(app), ErrorCode.NOT_FOUND_ERROR, "对话失败，应用不存在");
+        if (!app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限对话该应用");
+        }
+        // 4. 获取应用的代码生成类型
+        String codeGenType = app.getCodeGenType();
+        CodeGenTypeEnum codeGenTypeEnum = CodeGenTypeEnum.getEnumByValue(codeGenType);
+        ThrowUtils.throwIf(ObjectUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "应用代码生成类型错误");
+        // 5. 注入 AI 代码生成门面，调用代码生成器，对话AI，生成代码
+        Flux<String> codeStreaming = aiCodeGeneratorFacade
+                .generateAndSaveCodeStreaming(message, codeGenTypeEnum, appId);
+        // 6. 解决代码流式返回，前端解析时空格丢失问题，将代码流式返回封装成 ServerSentEvent<String>
+        return codeStreaming
+                .map(code -> {
+                    // 将生成的代码用 Map.of 创建静态不可变 Map 进行封装
+                    Map<String, String> wrapperMap = Map.of("d", code);
+                    // 转换成 JSON
+                    String jsonData = JSONUtil.toJsonStr(wrapperMap);
+                    // 封装为 ServerSentEvent
+                    return ServerSentEvent.<String>builder()
+                            .data(jsonData)
+                            .build();
+                })
+                .concatWith(Mono.just(
+                        // 发送结束标志
+                        ServerSentEvent.<String>builder()
+                                .event("done")
+                                .data("")
+                                .build()
+                ));
+    }
+
 }

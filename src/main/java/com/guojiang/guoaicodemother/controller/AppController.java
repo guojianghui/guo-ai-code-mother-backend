@@ -12,12 +12,17 @@ import com.guojiang.guoaicodemother.model.dto.appDto.AppAdminUpdateRequest;
 import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
 import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
 import com.guojiang.guoaicodemother.model.entity.App;
+import com.guojiang.guoaicodemother.model.entity.User;
 import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
 import com.guojiang.guoaicodemother.service.AppService;
+import com.guojiang.guoaicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 
 /**
  * 应用 控制层。
@@ -28,6 +33,25 @@ public class AppController {
 
     @Resource
     private AppService appService;
+
+    @Resource
+    private UserService userService;
+
+    /**
+     * 对话 AI 流式生成代码（最核心接口）
+     *
+     * @param appId
+     * @param userMessage
+     * @param request
+     * @return
+     */
+    @GetMapping(value = "/chat/gen/code", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> chatToGenCode(@RequestParam Long appId
+            , @RequestParam String userMessage, HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        // 调用服务生成代码（SSE 流式返回）
+        return appService.chatToGenCode(appId, userMessage, loginUser);
+    }
 
     // region 用户接口
 
@@ -113,6 +137,7 @@ public class AppController {
         return ResultUtils.success(appService.listGoodAppVOByPage(appQueryRequest));
     }
 
+
     // endregion
 
     // region 管理员接口
@@ -170,4 +195,6 @@ public class AppController {
     }
 
     // endregion
+
+
 }

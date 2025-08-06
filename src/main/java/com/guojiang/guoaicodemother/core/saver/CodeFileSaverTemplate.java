@@ -3,6 +3,7 @@ package com.guojiang.guoaicodemother.core.saver;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
 import com.guojiang.guoaicodemother.exception.BusinessException;
@@ -29,13 +30,14 @@ public abstract class CodeFileSaverTemplate<T> {
      * 模板方法：保存代码文件标准流程，部分步骤推迟到子类实现
      *
      * @param codeParserResult
+     * @param appId
      * @return
      */
-    public final File saveCodeFile(T codeParserResult) {
+    public final File saveCodeFile(T codeParserResult, Long appId) {
         // 1. 验证输入是否合法
         validateInput(codeParserResult);
         // 2. 构建唯一目录
-        String baseFileDir = buildUniqueDir();
+        String baseFileDir = buildUniqueDir(appId);
         // 3. 保存文件（具体实现交给子类）
         saveFile(codeParserResult, baseFileDir);
         // 4. 返回文件目录
@@ -70,7 +72,7 @@ public abstract class CodeFileSaverTemplate<T> {
     /**
      * 保存多文件的工具方法
      */
-    protected final File saveMultiFileCode(MultiFileCodeResult result,String baseDirPath) {
+    protected final File saveMultiFileCode(MultiFileCodeResult result, String baseDirPath) {
         writeToFile(baseDirPath, "index.html", result.getHtmlCode());
         writeToFile(baseDirPath, "style.css", result.getCssCode());
         writeToFile(baseDirPath, "script.js", result.getJsCode());
@@ -78,14 +80,19 @@ public abstract class CodeFileSaverTemplate<T> {
     }
 
     /**
-     * 构建唯一目录路径：tmp/code_output/bizType_雪花ID
+     * 构建唯一目录路径：tmp/code_output/bizType_appId
      *
+     * @param appId
      * @return
      */
-    protected String buildUniqueDir() {
+    protected String buildUniqueDir(long appId) {
+        if (ObjectUtil.isNull(appId) || appId <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "应用 ID 不能为空");
+        }
         String codeType = getCodeType().getValue();
-        String currentTime = DateUtil.format(new Date(), "yyyy-MM-dd_HH-mm-ss");
-        String uniqueDirName = StrUtil.format("{}_{}_{}", codeType, currentTime, IdUtil.getSnowflakeNextIdStr());
+        // String currentTime = DateUtil.format(new Date(), "yyyy-MM-dd_HH-mm-ss");
+        // 为了保证目录唯一性，这里就不用时间了
+        String uniqueDirName = StrUtil.format("{}_{}", codeType, appId);
         String dirPath = FILE_SAVE_ROOT_DIR + File.separator + uniqueDirName;
         FileUtil.mkdir(dirPath);
         return dirPath;

@@ -18,13 +18,17 @@ class AiCodeGeneratorFacadeTest {
 
     @Test
     void generateAndSaveCode() {
-        File file = aiCodeGeneratorFacade.generateAndSaveCode("生成一个登录页面，至多 20 行", CodeGenTypeEnum.HTML);
+        File file = aiCodeGeneratorFacade
+                .generateAndSaveCode("生成一个登录页面，至多 20 行"
+                        , CodeGenTypeEnum.HTML, 1L);
         Assertions.assertNotNull(file);
     }
 
     @Test
     void generateAndSaveCodeStream() {
-        Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStreaming("任务记录网站，界面元素丰富一些，至少 400 行，至多 600 行", CodeGenTypeEnum.MULTI_FILE);
+        Flux<String> codeStream = aiCodeGeneratorFacade
+                .generateAndSaveCodeStreaming("任务记录网站，界面元素丰富一些，至少 400 行，至多 600 行"
+                        , CodeGenTypeEnum.MULTI_FILE, 1L);
         // 阻塞等待所有数据收集完成
         List<String> result = codeStream.collectList().block();
         // 验证结果

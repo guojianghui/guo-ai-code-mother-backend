@@ -35,16 +35,16 @@ public class AiCodeGeneratorFacade {
      * @param codeGenTypeEnum 代码生成类型
      * @return
      */
-    public File generateAndSaveCode(String userMessage, CodeGenTypeEnum codeGenTypeEnum) {
+    public File generateAndSaveCode(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         ThrowUtils.throwIf(ObjectUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "生成类型参数异常");
         return switch (codeGenTypeEnum) {
             case HTML -> {
                 HtmlCodeResult htmlCodeResult = aiCodeGeneratorService.generateHTMLCode(userMessage);
-                yield CodeFileSaverExecutor.executeCodeSaver(htmlCodeResult, CodeGenTypeEnum.HTML);
+                yield CodeFileSaverExecutor.executeCodeSaver(htmlCodeResult, CodeGenTypeEnum.HTML, appId);
             }
             case MULTI_FILE -> {
                 MultiFileCodeResult multiFileCodeResult = aiCodeGeneratorService.generateMultiFileCode(userMessage);
-                yield CodeFileSaverExecutor.executeCodeSaver(multiFileCodeResult, CodeGenTypeEnum.MULTI_FILE);
+                yield CodeFileSaverExecutor.executeCodeSaver(multiFileCodeResult, CodeGenTypeEnum.MULTI_FILE, appId);
             }
             default -> {
                 String errorMessage = "不支持的生成类型：" + codeGenTypeEnum.getValue();
@@ -58,18 +58,19 @@ public class AiCodeGeneratorFacade {
      *
      * @param userMessage     用户提示词
      * @param codeGenTypeEnum 代码生成类型
+     * @param appId           应用 ID
      * @return
      */
-    public Flux<String> generateAndSaveCodeStreaming(String userMessage, CodeGenTypeEnum codeGenTypeEnum) {
+    public Flux<String> generateAndSaveCodeStreaming(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         ThrowUtils.throwIf(ObjUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "生成类型参数异常");
         return switch (codeGenTypeEnum) {
             case HTML -> {
                 Flux<String> result = aiCodeGeneratorService.generateHTMLCodeStreaming(userMessage);
-                yield processCodeStreaming(result, CodeGenTypeEnum.HTML);
+                yield processCodeStreaming(result, CodeGenTypeEnum.HTML, appId);
             }
             case MULTI_FILE -> {
                 Flux<String> result = aiCodeGeneratorService.generateMultiFileCodeStreaming(userMessage);
-                yield processCodeStreaming(result, CodeGenTypeEnum.MULTI_FILE);
+                yield processCodeStreaming(result, CodeGenTypeEnum.MULTI_FILE, appId);
             }
             default -> {
                 String errorMessage = "不支持的生成类型：" + codeGenTypeEnum.getValue();
@@ -83,9 +84,10 @@ public class AiCodeGeneratorFacade {
      *
      * @param codeStream
      * @param codeGenTypeEnum
+     * @param appId
      * @return
      */
-    private Flux<String> processCodeStreaming(Flux<String> codeStream, CodeGenTypeEnum codeGenTypeEnum) {
+    private Flux<String> processCodeStreaming(Flux<String> codeStream, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         // 运用 StringBuilder，定义字符串拼接器，当流式返回所有代码之后，再保存代码文件
         StringBuilder codeBuilder = new StringBuilder();
         return codeStream.doOnNext(codeBuilder::append) // 实时收集代码片段
@@ -96,7 +98,7 @@ public class AiCodeGeneratorFacade {
                         // 调用代码解析执行器的静态解析方法，获取解析后的结果
                         Object codeParsedResult = CodeParserExecutor.executeCodeParser(completeCode, codeGenTypeEnum);
                         // 调用代码文件保存执行器静态保存方法，输出日志，文件绝对路径
-                        File file = CodeFileSaverExecutor.executeCodeSaver(codeParsedResult, codeGenTypeEnum);
+                        File file = CodeFileSaverExecutor.executeCodeSaver(codeParsedResult, codeGenTypeEnum, appId);
                         log.info("代码文件已成功保存于：{}", file.getAbsolutePath());
                     } catch (Exception e) {
                         log.error("代码文件保存失败，", e.getMessage());

@@ -22,12 +22,13 @@ public class CodeFileSaverExecutor {
      *
      * @param codeResult
      * @param codeGenTypeEnum
+     * @param appId
      * @return File
      */
-    public static File executeCodeSaver(Object codeResult, CodeGenTypeEnum codeGenTypeEnum) {
+    public static File executeCodeSaver(Object codeResult, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         return switch (codeGenTypeEnum) {
-            case HTML -> htmlCodeFileSaverTemplate.saveCodeFile((HtmlCodeResult) codeResult);
-            case MULTI_FILE -> multiFileCodeFileSaverTemplate.saveCodeFile((MultiFileCodeResult) codeResult);
+            case HTML -> htmlCodeFileSaverTemplate.saveCodeFile((HtmlCodeResult) codeResult, appId);
+            case MULTI_FILE -> multiFileCodeFileSaverTemplate.saveCodeFile((MultiFileCodeResult) codeResult, appId);
             default ->
                     throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持代码文件保存类型：" + codeGenTypeEnum.getText());
         };

@@ -6,11 +6,14 @@ import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
 import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.model.entity.App;
+import com.guojiang.guoaicodemother.model.entity.User;
 import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -127,4 +130,14 @@ public interface AppService extends IService<App> {
      * @return
      */
     AppVO getAppVOByIdForAdmin(long id);
+
+    /**
+     * 对话 AI 生成代码（最核心接口）
+     *
+     * @param appId
+     * @param message
+     * @param loginUser
+     * @return
+     */
+    Flux<ServerSentEvent<String>> chatToGenCode(Long appId, String message, User loginUser);
 }
