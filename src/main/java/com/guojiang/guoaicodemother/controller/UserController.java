@@ -109,6 +109,9 @@ public class UserController {
         final String defaultUserPassword = DEFAULT_USER_PASSWORD;
         String encryptPassword = userService.getEncryptPassword(defaultUserPassword);
         user.setUserPassword(encryptPassword);
+        user.setUserAvatar("https://picsum.photos/180/180");
+        user.setUserProfile("管理员大大创建的无名小果~");
+        user.setUserName("管理员的小果");
         boolean result = userService.save(user);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(user.getId());

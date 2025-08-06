@@ -5,7 +5,7 @@
       <a-col flex="200px">
         <RouterLink to="/">
           <div class="header-left">
-            <img class="logo" src="@/assets/logo.png" alt="Logo" />
+            <img class="logo" src="@/assets/logo4.png" alt="Logo" />
             <h1 class="site-title">果酱应用智造</h1>
           </div>
         </RouterLink>

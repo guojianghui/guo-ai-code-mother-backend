@@ -84,6 +84,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 .userAccount(userAccount)
                 .userPassword(encryptPassword)
                 .userName("无名小果一位")
+                // 用户默认头像和简介
+                .userAvatar("https://picsum.photos/180/180")
+                .userProfile("这位小果很懒，什么都没有留下~")
                 .userRole(UserRoleEnum.USER.getValue()).build();
         boolean saveResult = this.save(user);
         if (!saveResult) {
