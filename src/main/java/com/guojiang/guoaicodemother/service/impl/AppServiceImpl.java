@@ -269,9 +269,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         // 限制每页最多查询 20 个应用
         ThrowUtils.throwIf(pageSize > USER_DEFAULT_PAGE_SIZE, ErrorCode.PARAMS_ERROR
                 , "每页最多查询 " + USER_DEFAULT_PAGE_SIZE + " 个应用");
-        // 只查询精选应用，即 priority > 99 的应用
+        // 只查询精选应用，即 priority >= 99 的应用
         QueryWrapper queryWrapper = getQueryWrapper(appQueryRequest);
-        queryWrapper.gt("priority", GOOD_APP_PRIORITY);
+        queryWrapper.ge("priority", GOOD_APP_PRIORITY);
         // 优先按优先级排序，优先级数值大的靠前，再按用户指定字段排序
         // 第二个参数 false 表示降序，true 表示升序
         queryWrapper.orderBy("priority", false)

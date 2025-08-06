@@ -1,17 +1,17 @@
-import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
+import { ref } from 'vue'
 import { getLoginUser } from '@/api/userController.ts'
 
 /**
- * 登录用户信息全局管理
+ * 登录用户信息
  */
 export const useLoginUserStore = defineStore('loginUser', () => {
-  // 当前登录用户
+  // 默认值
   const loginUser = ref<API.LoginUserVO>({
     userName: '未登录',
   })
 
-  // 远程调用后端接口获取当前登录用户
+  // 获取登录用户信息
   async function fetchLoginUser() {
     const res = await getLoginUser()
     if (res.data.code === 0 && res.data.data) {

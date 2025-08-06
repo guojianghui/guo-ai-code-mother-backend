@@ -119,11 +119,27 @@ public class AppController {
      * @param id 应用 id
      * @return 应用详情
      */
-    @GetMapping("/get/vo")
-    public BaseResponse<AppVO> getAppVOById(long id, HttpServletRequest request) {
+    @GetMapping("/get/my/vo")
+    public BaseResponse<AppVO> getMyAppVOById(long id, HttpServletRequest request) {
         ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR, "请求参数错误");
         // 获取封装类（包含用户信息）
         return ResultUtils.success(appService.getMyAppVOById(id, request));
+    }
+
+    /**
+     * 根据 id 获取应用详情
+     *
+     * @param id 应用 id
+     * @return 应用详情
+     */
+    @GetMapping("/get/vo")
+    public BaseResponse<AppVO> getAppVOById(long id) {
+        ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR);
+        // 查询数据库
+        App app = appService.getById(id);
+        ThrowUtils.throwIf(app == null, ErrorCode.NOT_FOUND_ERROR);
+        // 获取封装类（包含用户信息）
+        return ResultUtils.success(appService.getAppVO(app));
     }
 
     /**
