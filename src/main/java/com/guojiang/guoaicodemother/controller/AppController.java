@@ -1,5 +1,6 @@
 package com.guojiang.guoaicodemother.controller;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.guojiang.guoaicodemother.annotation.AuthCheck;
 import com.guojiang.guoaicodemother.common.BaseResponse;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
@@ -7,10 +8,7 @@ import com.guojiang.guoaicodemother.common.ResultUtils;
 import com.guojiang.guoaicodemother.constant.UserConstant;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;
-import com.guojiang.guoaicodemother.model.dto.appDto.AppAddRequest;
-import com.guojiang.guoaicodemother.model.dto.appDto.AppAdminUpdateRequest;
-import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
-import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
+import com.guojiang.guoaicodemother.model.dto.appDto.*;
 import com.guojiang.guoaicodemother.model.entity.App;
 import com.guojiang.guoaicodemother.model.entity.User;
 import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
@@ -40,10 +38,10 @@ public class AppController {
     /**
      * 对话 AI 流式生成代码（最核心接口）
      *
-     * @param appId
-     * @param userMessage
-     * @param request
-     * @return
+     * @param appId       应用 ID
+     * @param userMessage 用户输入信息
+     * @param request     请求
+     * @return 流式 SSE 返回
      */
     @GetMapping(value = "/chat/gen/code", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> chatToGenCode(@RequestParam Long appId
@@ -51,6 +49,23 @@ public class AppController {
         User loginUser = userService.getLoginUser(request);
         // 调用服务生成代码（SSE 流式返回）
         return appService.chatToGenCode(appId, userMessage, loginUser);
+    }
+
+    /**
+     * 应用部署
+     *
+     * @param appDeployRequest 部署请求
+     * @param request          请求
+     * @return 部署 URL
+     */
+    @PostMapping("/deploy")
+    public BaseResponse<String> deployApp(@RequestBody AppDeployRequest appDeployRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(ObjectUtil.isNull(appDeployRequest), ErrorCode.PARAMS_ERROR, "请求参数错误");
+        User loginUser = userService.getLoginUser(request);
+        Long appId = appDeployRequest.getAppId();
+        // 调用服务部署应用
+        String deployUrl = appService.deployApp(appId, loginUser);
+        return ResultUtils.success(deployUrl);
     }
 
     // region 用户接口
