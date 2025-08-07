@@ -10,6 +10,8 @@ import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
+import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
+import com.guojiang.guoaicodemother.core.saver.CodeFileSaverExecutor;
 import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;
@@ -20,16 +22,20 @@ import com.guojiang.guoaicodemother.model.dto.appDto.AppQueryRequest;
 import com.guojiang.guoaicodemother.model.dto.appDto.AppUpdateRequest;
 import com.guojiang.guoaicodemother.model.entity.App;
 import com.guojiang.guoaicodemother.model.entity.User;
+import com.guojiang.guoaicodemother.model.enums.ChatHistoryMessageTypeEnum;
 import com.guojiang.guoaicodemother.model.enums.CodeGenTypeEnum;
 import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
 import com.guojiang.guoaicodemother.model.vo.userVo.UserVO;
 import com.guojiang.guoaicodemother.service.AppService;
+import com.guojiang.guoaicodemother.service.ChatHistoryService;
 import com.guojiang.guoaicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -37,6 +43,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +58,7 @@ import static com.guojiang.guoaicodemother.constant.AppConstant.USER_DEFAULT_PAG
  * 应用 服务实现层。
  */
 @Service
+@Slf4j
 public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppService {
 
     @Resource
@@ -58,6 +66,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private AiCodeGeneratorFacade aiCodeGeneratorFacade;
+
+    @Resource
+    private ChatHistoryService chatHistoryService;
 
     /**
      * 创建应用
@@ -131,6 +142,32 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         boolean result = removeById(deleteRequest.getId());
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
         return result;
+    }
+
+    /**
+     * 删除应用时，删除应用对应的历史对话记录
+     *
+     * @param id
+     * @return
+     */
+    @Override
+    public boolean removeById(Serializable id) {
+        // 重写 AppService 的 removeById 方法，加入删除应用对应的历史对话记录的逻辑
+        if (id == null) {
+            return false;
+        }
+        long appId = Long.parseLong(id.toString());
+        if (appId <= 0) {
+            return false;
+        }
+        try {
+            // 添加删除历史对话记录的逻辑
+            chatHistoryService.deleteChatMessageByAppId(appId);
+        } catch (Exception e) {
+            log.error("删除历史对话记录失败，应用ID：{}", appId, e);
+        }
+        // 删除应用
+        return super.removeById(id);
     }
 
     /**
@@ -372,7 +409,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
      * @return
      */
     @Override
-    public Flux<ServerSentEvent<String>> chatToGenCode(Long appId, String message, User loginUser) {
+    public Flux<String> chatToGenCode(Long appId, String message, User loginUser) {
         // 1. 校验参数合法性
         ThrowUtils.throwIf(ObjectUtil.isNull(appId) || appId <= 0, ErrorCode.PARAMS_ERROR, "应用 ID 错误");
         ThrowUtils.throwIf(ObjectUtil.isNull(message), ErrorCode.PARAMS_ERROR, "对话消息不能为空");
@@ -387,28 +424,25 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         String codeGenType = app.getCodeGenType();
         CodeGenTypeEnum codeGenTypeEnum = CodeGenTypeEnum.getEnumByValue(codeGenType);
         ThrowUtils.throwIf(ObjectUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "应用代码生成类型错误");
-        // 5. 注入 AI 代码生成门面，调用代码生成器，对话AI，生成代码
+        // 5. 调用 AI 前，先保存用户消息到数据库中
+        chatHistoryService.addChatMessage(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loginUser.getId());
+        // 6. 注入 AI 代码生成门面，调用代码生成器，对话AI，生成代码
         Flux<String> codeStreaming = aiCodeGeneratorFacade
                 .generateAndSaveCodeStreaming(message, codeGenTypeEnum, appId);
-        // 6. 解决代码流式返回，前端解析时空格丢失问题，将代码流式返回封装成 ServerSentEvent<String>
-        return codeStreaming
-                .map(code -> {
-                    // 将生成的代码用 Map.of 创建静态不可变 Map 进行封装
-                    Map<String, String> wrapperMap = Map.of("d", code);
-                    // 转换成 JSON
-                    String jsonData = JSONUtil.toJsonStr(wrapperMap);
-                    // 封装为 ServerSentEvent
-                    return ServerSentEvent.<String>builder()
-                            .data(jsonData)
-                            .build();
-                })
-                .concatWith(Mono.just(
-                        // 发送结束标志
-                        ServerSentEvent.<String>builder()
-                                .event("done")
-                                .data("")
-                                .build()
-                ));
+        // 7. 收集 AI 响应的内容，并且在对话完成后保存到数据库中
+        StringBuilder aiResponseBuilder = new StringBuilder();
+        return codeStreaming.map(chunk -> {
+                    aiResponseBuilder.append(chunk);
+                    return chunk;
+                }).doOnComplete(() -> {
+                    // 流式代码生成完成，保存 AI 响应内容到数据库中
+                    String aiResponse = aiResponseBuilder.toString();
+                    chatHistoryService.addChatMessage(appId, aiResponse, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
+                }).doOnError(error -> {
+                    // 即使回复失败也要把错误信息保存到数据库中
+                    String errorMessage = "AI 回复失败：" + error.getMessage();
+                    chatHistoryService.addChatMessage(appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
+                });
     }
 
     /**

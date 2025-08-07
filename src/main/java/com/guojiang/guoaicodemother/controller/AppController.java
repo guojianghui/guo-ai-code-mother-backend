@@ -1,6 +1,7 @@
 package com.guojiang.guoaicodemother.controller;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.annotation.AuthCheck;
 import com.guojiang.guoaicodemother.common.BaseResponse;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
@@ -21,6 +22,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.Map;
 
 /**
  * 应用 控制层。
@@ -48,7 +52,24 @@ public class AppController {
             , @RequestParam String userMessage, HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
         // 调用服务生成代码（SSE 流式返回）
-        return appService.chatToGenCode(appId, userMessage, loginUser);
+        Flux<String> codeStreaming = appService.chatToGenCode(appId, userMessage, loginUser);
+        // 解决代码流式返回，前端解析时空格丢失问题，将代码流式返回封装成 ServerSentEvent<String>
+        return codeStreaming.map(code -> {
+            // 将生成的代码用 Map.of 创建静态不可变 Map 进行封装
+            Map<String, String> wrapperMap = Map.of("d", code);
+            // 转换成 JSON
+            String jsonData = JSONUtil.toJsonStr(wrapperMap);
+            // 封装为 ServerSentEvent
+            return ServerSentEvent.<String>builder()
+                    .data(jsonData)
+                    .build();
+        }).concatWith(Mono.just(
+                // 发送结束标志
+                ServerSentEvent.<String>builder()
+                        .event("done")
+                        .data("")
+                        .build()
+        ));
     }
 
     /**
