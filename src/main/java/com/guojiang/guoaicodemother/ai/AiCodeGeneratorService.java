@@ -1,7 +1,8 @@
 package com.guojiang.guoaicodemother.ai;
 
-import com.guojiang.guoaicodemother.ai.mdoe.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.HtmlCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
+import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import reactor.core.publisher.Flux;
@@ -43,4 +44,14 @@ public interface AiCodeGeneratorService {
      */
     @SystemMessage(fromResource = "prompt/codegen-multi-file-system-prompt.txt")
     Flux<String> generateMultiFileCodeStreaming(@UserMessage String userMessage);
+
+    /**
+     * 生成 Vue 项目工程代码，流式输出
+     *
+     * @param appId       应用 ID（作为工具类参数使用 @ToolMemoryId 传入）
+     * @param userMessage 用户提示词
+     * @return Flux 数据流
+     */
+    @SystemMessage(fromResource = "prompt/codegen-vue-project-system-prompt.txt")
+    Flux<String> generateVueProjectCodeStreaming(@MemoryId Long appId, @UserMessage String userMessage);
 }

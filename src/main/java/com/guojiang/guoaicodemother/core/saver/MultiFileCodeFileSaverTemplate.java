@@ -1,8 +1,7 @@
 package com.guojiang.guoaicodemother.core.saver;
 
 import cn.hutool.core.util.StrUtil;
-import com.guojiang.guoaicodemother.ai.mdoe.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
 import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.model.enums.CodeGenTypeEnum;

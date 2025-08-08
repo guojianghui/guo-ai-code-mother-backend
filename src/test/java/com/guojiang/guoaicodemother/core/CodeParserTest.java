@@ -1,10 +1,9 @@
 package com.guojiang.guoaicodemother.core;
 
-import com.guojiang.guoaicodemother.ai.mdoe.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.HtmlCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
 import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
 import com.guojiang.guoaicodemother.model.enums.CodeGenTypeEnum;
-import org.aspectj.weaver.World;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

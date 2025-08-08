@@ -4,8 +4,8 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.guojiang.guoaicodemother.ai.AiCodeGeneratorService;
 import com.guojiang.guoaicodemother.ai.AiCodeGeneratorServiceFactory;
-import com.guojiang.guoaicodemother.ai.mdoe.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.HtmlCodeResult;
+import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
 import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
 import com.guojiang.guoaicodemother.core.saver.CodeFileSaverExecutor;
 import com.guojiang.guoaicodemother.exception.BusinessException;
@@ -39,7 +39,7 @@ public class AiCodeGeneratorFacade {
     public File generateAndSaveCode(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         ThrowUtils.throwIf(ObjectUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "生成类型参数异常");
         // 根据 AppId 获取相应的 AI 服务实例
-        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId, codeGenTypeEnum);
         return switch (codeGenTypeEnum) {
             case HTML -> {
                 HtmlCodeResult htmlCodeResult = aiCodeGeneratorService.generateHTMLCode(userMessage);
@@ -66,7 +66,7 @@ public class AiCodeGeneratorFacade {
      */
     public Flux<String> generateAndSaveCodeStreaming(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         ThrowUtils.throwIf(ObjUtil.isNull(codeGenTypeEnum), ErrorCode.PARAMS_ERROR, "生成类型参数异常");
-        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId, codeGenTypeEnum);
         return switch (codeGenTypeEnum) {
             case HTML -> {
                 Flux<String> result = aiCodeGeneratorService.generateHTMLCodeStreaming(userMessage);
@@ -74,6 +74,10 @@ public class AiCodeGeneratorFacade {
             }
             case MULTI_FILE -> {
                 Flux<String> result = aiCodeGeneratorService.generateMultiFileCodeStreaming(userMessage);
+                yield processCodeStreaming(result, CodeGenTypeEnum.MULTI_FILE, appId);
+            }
+            case VUE_PROJECT -> {
+                Flux<String> result = aiCodeGeneratorService.generateVueProjectCodeStreaming(appId, userMessage);
                 yield processCodeStreaming(result, CodeGenTypeEnum.MULTI_FILE, appId);
             }
             default -> {

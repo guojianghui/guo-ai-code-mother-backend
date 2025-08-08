@@ -1,4 +1,4 @@
-package com.guojiang.guoaicodemother.ai.mdoe;
+package com.guojiang.guoaicodemother.ai.mode;
 
 import dev.langchain4j.model.output.structured.Description;
 import lombok.Data;
