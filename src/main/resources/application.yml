@@ -1,12 +1,18 @@
 spring:
   application:
     name: guo-ai-code-mother-backend
-    # mysql
+  # session
+  session:
+    store-type: redis
+    # session 10 天过期
+    timeout: 864000
+  # mysql
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/guo_ai_code_mother
     username: root
     password: 123456
+  # redis  
   data:
     redis:
       host: localhost
@@ -18,6 +24,10 @@ server:
   port: 8123
   servlet:
     context-path: /api
+    # 前端 cookie 10 天过期
+    session:
+      cookie:
+        max-age: 864000
 # springdoc-openapi
 springdoc:
   group-configs:
