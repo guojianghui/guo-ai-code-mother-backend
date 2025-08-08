@@ -1,7 +1,7 @@
 package com.guojiang.guoaicodemother.ai;
 
-import com.guojiang.guoaicodemother.ai.mode.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.model.HtmlCodeResult;
+import com.guojiang.guoaicodemother.ai.model.MultiFileCodeResult;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;

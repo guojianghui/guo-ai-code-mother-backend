@@ -10,6 +10,7 @@ import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
+import com.guojiang.guoaicodemother.core.handler.StreamHandlerExecutor;
 import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
 import com.guojiang.guoaicodemother.core.saver.CodeFileSaverExecutor;
 import com.guojiang.guoaicodemother.exception.BusinessException;
@@ -70,6 +71,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
     @Resource
     private ChatHistoryService chatHistoryService;
 
+    @Resource
+    private StreamHandlerExecutor streamHandlerExecutor;
+
     /**
      * 创建应用
      *
@@ -89,8 +93,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         app.setUserId(loginUser.getId());
         // 应用名称默认前十二个字符
         app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
-        // 暂时设置为多文件生成
-        app.setCodeGenType(CodeGenTypeEnum.MULTI_FILE.getValue());
+        //TODO 暂时设置为 VUE_PROJECT 生成，便于前端直接测试
+        app.setCodeGenType(CodeGenTypeEnum.VUE_PROJECT.getValue());
         app.setPriority(0); // 默认非精选
         // 默认随机封面
         app.setCover("https://picsum.photos/300/220");
@@ -432,19 +436,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         Flux<String> codeStreaming = aiCodeGeneratorFacade
                 .generateAndSaveCodeStreaming(message, codeGenTypeEnum, appId);
         // 7. 收集 AI 响应的内容，并且在对话完成后保存到数据库中
-        StringBuilder aiResponseBuilder = new StringBuilder();
-        return codeStreaming.map(chunk -> {
-                    aiResponseBuilder.append(chunk);
-                    return chunk;
-                }).doOnComplete(() -> {
-                    // 流式代码生成完成，保存 AI 响应内容到数据库中
-                    String aiResponse = aiResponseBuilder.toString();
-                    chatHistoryService.addChatMessage(appId, aiResponse, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
-                }).doOnError(error -> {
-                    // 即使回复失败也要把错误信息保存到数据库中
-                    String errorMessage = "AI 回复失败：" + error.getMessage();
-                    chatHistoryService.addChatMessage(appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
-                });
+        // 调用 streamHandlerExecutor，根据代码类型使用不同的处理器（JsonMessageStreamHandler 或 SimpleTextStreamHandler）
+        return streamHandlerExecutor.doExecute(codeStreaming, chatHistoryService, appId, loginUser, codeGenTypeEnum);
     }
 
     /**

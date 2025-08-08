@@ -1,6 +1,6 @@
 package com.guojiang.guoaicodemother.core.parser;
 
-import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.model.MultiFileCodeResult;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

@@ -1,9 +1,10 @@
 package com.guojiang.guoaicodemother.ai;
 
-import com.guojiang.guoaicodemother.ai.mode.HtmlCodeResult;
-import com.guojiang.guoaicodemother.ai.mode.MultiFileCodeResult;
+import com.guojiang.guoaicodemother.ai.model.HtmlCodeResult;
+import com.guojiang.guoaicodemother.ai.model.MultiFileCodeResult;
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.TokenStream;
 import dev.langchain4j.service.UserMessage;
 import reactor.core.publisher.Flux;
 
@@ -53,5 +54,5 @@ public interface AiCodeGeneratorService {
      * @return Flux 数据流
      */
     @SystemMessage(fromResource = "prompt/codegen-vue-project-system-prompt.txt")
-    Flux<String> generateVueProjectCodeStreaming(@MemoryId Long appId, @UserMessage String userMessage);
+    TokenStream generateVueProjectCodeStreaming(@MemoryId Long appId, @UserMessage String userMessage);
 }
