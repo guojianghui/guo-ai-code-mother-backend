@@ -15,11 +15,19 @@ import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.guojiang.guoaicodemother.model.entity.ChatHistory;
 import com.guojiang.guoaicodemother.mapper.ChatHistoryMapper;
 import com.guojiang.guoaicodemother.service.ChatHistoryService;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
+
+import static com.guojiang.guoaicodemother.constant.ChatHistoryConstant.LOAD_CHAT_HISTORY_MAX_COUNT;
 
 /**
  * 对话历史 服务层实现。
@@ -27,14 +35,14 @@ import java.time.LocalDateTime;
  * @author <a href="https://gitee.com/jam-altman">程序员果酱</a>
  */
 @Service
+@Slf4j
 public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatHistory> implements ChatHistoryService {
 
 
-    
     @Resource
     @Lazy
     private AppService appService;
-    
+
     /**
      * 添加对话历史记录
      *
@@ -108,6 +116,51 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         return page(Page.of(1, pageSize), queryWrapper);
     }
 
+
+    /**
+     * 初始化 AI 服务实例时，将数据库中的对话历史记录加载到对话记忆中
+     *
+     * @param appId
+     * @param chatMemory
+     * @return
+     */
+    @Override
+    public int loadChatHistoryToMemory(long appId, MessageWindowChatMemory chatMemory) {
+        try {
+            QueryWrapper queryWrapper = QueryWrapper.create()
+                    .eq(ChatHistory::getAppId, appId)
+                    .orderBy(ChatHistory::getCreateTime, false)
+                    // AI 服务实例会自动将用户当前输入消息作为输入，所以这里 offset 为 1，避免重复加载用户消息 
+                    .limit(1, LOAD_CHAT_HISTORY_MAX_COUNT);
+            List<ChatHistory> historyList = this.list(queryWrapper);
+            if (historyList.isEmpty()) {
+                return 0;
+            }
+            Collections.reverse(historyList);
+            // 加载成功的消息数量
+            int loadedCount = 0;
+            // 清理对话记忆，防止重复加载并确保 AI 得到的是最新的消息
+            chatMemory.clear();
+            for (ChatHistory chatHistory : historyList) {
+                if (ChatHistoryMessageTypeEnum.USER.getValue().equals(chatHistory.getMessageType())) {
+                    chatMemory.add(new UserMessage(chatHistory.getMessage()));
+                    loadedCount++;
+                } else if (ChatHistoryMessageTypeEnum.AI.getValue().equals(chatHistory.getMessageType())) {
+                    chatMemory.add(new AiMessage(chatHistory.getMessage()));
+                    loadedCount++;
+                } else {
+                    log.debug("发现一条未知类型的对话历史记录，忽略加载，它的 ID 是：{}", chatHistory.getId());
+                }
+            }
+            log.debug("成功为应用 ID 为 {} 的 AI 服务实例加载 {} 条对话历史记录", appId, loadedCount);
+            return loadedCount;
+        } catch (Exception e) {
+            // 加载失败，不影响 AI 服务实例的初始化，只是会少一些上下文信息
+            // 不能影响用户直观的使用体验，所以这里只是记录日志
+            log.error("加载对话历史失败，AppId：{}，错误消息：{}", appId, e.getMessage(), e);
+            return 0;
+        }
+    }
 
     /**
      * 构造查询条件

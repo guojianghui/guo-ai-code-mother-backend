@@ -92,6 +92,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         // 暂时设置为多文件生成
         app.setCodeGenType(CodeGenTypeEnum.MULTI_FILE.getValue());
         app.setPriority(0); // 默认非精选
+        // 默认随机封面
+        app.setCover("https://picsum.photos/300/220");
         boolean result = save(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
         return app.getId();

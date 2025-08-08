@@ -3,6 +3,7 @@ package com.guojiang.guoaicodemother.ai;
 import com.guojiang.guoaicodemother.ai.mdoe.HtmlCodeResult;
 import com.guojiang.guoaicodemother.ai.mdoe.MultiFileCodeResult;
 import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.UserMessage;
 import reactor.core.publisher.Flux;
 
 public interface AiCodeGeneratorService {
@@ -14,7 +15,7 @@ public interface AiCodeGeneratorService {
      * @return
      */
     @SystemMessage(fromResource = "prompt/codegen-html-system-prompt.txt")
-    HtmlCodeResult generateHTMLCode(String userMessage);
+    HtmlCodeResult generateHTMLCode(@UserMessage String userMessage);
 
     /**
      * 生成多文件代码
@@ -23,7 +24,7 @@ public interface AiCodeGeneratorService {
      * @return
      */
     @SystemMessage(fromResource = "prompt/codegen-multi-file-system-prompt.txt")
-    MultiFileCodeResult generateMultiFileCode(String userMessage);
+    MultiFileCodeResult generateMultiFileCode(@UserMessage String userMessage);
 
     /**
      * 生成 HTML 代码，流式输出
@@ -32,7 +33,7 @@ public interface AiCodeGeneratorService {
      * @return Flux 数据流
      */
     @SystemMessage(fromResource = "prompt/codegen-html-system-prompt.txt")
-    Flux<String> generateHTMLCodeStreaming(String userMessage);
+    Flux<String> generateHTMLCodeStreaming(@UserMessage String userMessage);
 
     /**
      * 生成多文件代码，流式输出
@@ -41,5 +42,5 @@ public interface AiCodeGeneratorService {
      * @return Flux 数据流
      */
     @SystemMessage(fromResource = "prompt/codegen-multi-file-system-prompt.txt")
-    Flux<String> generateMultiFileCodeStreaming(String userMessage);
+    Flux<String> generateMultiFileCodeStreaming(@UserMessage String userMessage);
 }
