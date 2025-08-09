@@ -8,14 +8,19 @@ import com.guojiang.guoaicodemother.ai.model.message.AiResponseMessage;
 import com.guojiang.guoaicodemother.ai.model.message.StreamMessage;
 import com.guojiang.guoaicodemother.ai.model.message.ToolExecutedMessage;
 import com.guojiang.guoaicodemother.ai.model.message.ToolRequestMessage;
+import com.guojiang.guoaicodemother.constant.AppConstant;
+import com.guojiang.guoaicodemother.core.builder.VueProjectBuilder;
 import com.guojiang.guoaicodemother.model.entity.User;
 import com.guojiang.guoaicodemother.model.enums.ChatHistoryMessageTypeEnum;
 import com.guojiang.guoaicodemother.model.enums.StreamMessageTypeEnum;
 import com.guojiang.guoaicodemother.service.ChatHistoryService;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -26,6 +31,9 @@ import java.util.Set;
 @Slf4j
 @Component
 public class JsonMessageStreamHandler {
+    
+    @Resource
+    private VueProjectBuilder vueProjectBuilder;
 
     /**
      * 处理 TokenStream（VUE_PROJECT）
@@ -54,6 +62,8 @@ public class JsonMessageStreamHandler {
                     // 流式响应完成后，添加 AI 消息到对话历史
                     String aiResponse = chatHistoryStringBuilder.toString();
                     chatHistoryService.addChatMessage(appId, aiResponse, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
+                    String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + "/vue_project_" + appId; // 项目生成完的路径
+                    vueProjectBuilder.buildProjectAsync(projectPath);
                 })
                 .doOnError(error -> {
                     // 如果AI回复失败，也要记录错误消息

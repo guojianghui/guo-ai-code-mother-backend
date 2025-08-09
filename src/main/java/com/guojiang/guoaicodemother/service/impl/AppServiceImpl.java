@@ -10,6 +10,7 @@ import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
+import com.guojiang.guoaicodemother.core.builder.VueProjectBuilder;
 import com.guojiang.guoaicodemother.core.handler.StreamHandlerExecutor;
 import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
 import com.guojiang.guoaicodemother.core.saver.CodeFileSaverExecutor;
@@ -73,6 +74,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private StreamHandlerExecutor streamHandlerExecutor;
+    
+    @Resource
+    private VueProjectBuilder vueProjectBuilder;
 
     /**
      * 创建应用
@@ -474,7 +478,19 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         if (!sourceDir.exists() || !sourceDir.isDirectory()) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "应用代码路径不存在，请先生成应用");
         }
-        // 7. 复制文件到部署目录
+        // 7. Vue 项目特殊处理，执行构建
+        CodeGenTypeEnum codeGenTypeEnum = CodeGenTypeEnum.getEnumByValue(codeGenType);
+        if( codeGenTypeEnum == CodeGenTypeEnum.VUE_PROJECT) {
+            // 确保部署的时候是最新的，部署前再执行一次构建
+            boolean buildProject = vueProjectBuilder.buildProject(sourceDirPath);
+            ThrowUtils.throwIf(!buildProject, ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请稍候重试");
+            // 检查 dist 目录是否存在
+            File disDir = new File(sourceDirPath,"dist");
+            ThrowUtils.throwIf(!disDir.exists() || !disDir.isDirectory(), ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请稍候重试");
+            // 复制文件到部署目录
+            sourceDir = disDir;
+        }
+        // 8. 复制文件到部署目录
         String deployDirPath = AppConstant.CODE_DEPLOY_ROOT_DIR + File.separator + deployKey;
         // 覆盖上一次部署的内容
         try {
@@ -483,14 +499,14 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "应用部署失败，请稍候重试，错误信息：" + e.getMessage());
         }
-        // 8. 更新数据库部署地址和部署时间
+        // 9. 更新数据库部署地址和部署时间
         App updateApp = new App();
         updateApp.setId(appId);
         updateApp.setDeployKey(deployKey);
         updateApp.setDeployedTime(LocalDateTime.now());
         boolean updateResult = updateById(updateApp);
         ThrowUtils.throwIf(!updateResult, ErrorCode.OPERATION_ERROR, "更新应用部署信息，请稍候重试");
-        // 9. 返回可访问的 URL 地址
+        // 10. 返回可访问的 URL 地址
         return String.format("%s/%s", AppConstant.CODE_DEPLOY_HOST, deployKey);
     }
 }
