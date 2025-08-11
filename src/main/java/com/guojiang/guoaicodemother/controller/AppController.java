@@ -1,12 +1,15 @@
 package com.guojiang.guoaicodemother.controller;
 
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.annotation.AuthCheck;
 import com.guojiang.guoaicodemother.common.BaseResponse;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.common.ResultUtils;
+import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.constant.UserConstant;
+import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;
 import com.guojiang.guoaicodemother.model.dto.appDto.*;
@@ -14,16 +17,20 @@ import com.guojiang.guoaicodemother.model.entity.App;
 import com.guojiang.guoaicodemother.model.entity.User;
 import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
 import com.guojiang.guoaicodemother.service.AppService;
+import com.guojiang.guoaicodemother.service.ProjectDownloadService;
 import com.guojiang.guoaicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.io.File;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -38,6 +45,9 @@ public class AppController {
 
     @Resource
     private UserService userService;
+    
+    @Resource
+    private ProjectDownloadService projectDownloadService;
 
     /**
      * 对话 AI 流式生成代码（最核心接口）
@@ -87,6 +97,43 @@ public class AppController {
         // 调用服务部署应用
         String deployUrl = appService.deployApp(appId, loginUser);
         return ResultUtils.success(deployUrl);
+    }
+
+    /**
+     * 打包压缩后下载应用代码
+     *
+     * @param appId    应用ID
+     * @param request  请求
+     * @param response 响应
+     */
+    @GetMapping("/download/{appId}")
+    public void downloadAppCode(@PathVariable Long appId,
+                                HttpServletRequest request,
+                                HttpServletResponse response) {
+        // 1. 基础校验
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "应用ID无效");
+        // 2. 查询应用信息
+        App app = appService.getById(appId);
+        ThrowUtils.throwIf(app == null, ErrorCode.NOT_FOUND_ERROR, "应用不存在");
+        // 3. 权限校验：只有应用创建者可以下载代码
+        User loginUser = userService.getLoginUser(request);
+        if (!app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限下载");
+        }
+        // 4. 构建应用代码目录路径（生成目录，非部署目录）
+        String codeGenType = app.getCodeGenType();
+        String sourceDirName = codeGenType + "_" + appId;
+        String sourceDirPath = AppConstant.CODE_OUTPUT_ROOT_DIR + File.separator + sourceDirName;
+        // 5. 检查代码目录是否存在
+        File sourceDir = new File(sourceDirPath);
+        ThrowUtils.throwIf(!sourceDir.exists() || !sourceDir.isDirectory(),
+                ErrorCode.NOT_FOUND_ERROR, "应用代码不存在，请先生成代码");
+        // 6. 生成下载文件名，格式示例："AppCode_123456_2025-08-11.zip"（六位数字是从倒数第二个数字开始往前六个数字）
+        String appIdStr = String.valueOf(appId);
+        String downloadFileName = "AppCode_" + appIdStr.substring(appIdStr.length() - 7, appIdStr.length()-1) 
+                + DateUtil.format(LocalDateTime.now(),"_yyyy-MM-dd") + ".zip";
+        // 7. 调用通用下载服务
+        projectDownloadService.downloadProjectAsZip(sourceDirPath, downloadFileName, response);
     }
 
     // region 用户接口
