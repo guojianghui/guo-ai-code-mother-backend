@@ -6,14 +6,11 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
 import com.guojiang.guoaicodemother.core.builder.VueProjectBuilder;
 import com.guojiang.guoaicodemother.core.handler.StreamHandlerExecutor;
-import com.guojiang.guoaicodemother.core.parser.CodeParserExecutor;
-import com.guojiang.guoaicodemother.core.saver.CodeFileSaverExecutor;
 import com.guojiang.guoaicodemother.exception.BusinessException;
 import com.guojiang.guoaicodemother.exception.ErrorCode;
 import com.guojiang.guoaicodemother.exception.ThrowUtils;
@@ -30,6 +27,7 @@ import com.guojiang.guoaicodemother.model.vo.appVo.AppVO;
 import com.guojiang.guoaicodemother.model.vo.userVo.UserVO;
 import com.guojiang.guoaicodemother.service.AppService;
 import com.guojiang.guoaicodemother.service.ChatHistoryService;
+import com.guojiang.guoaicodemother.service.ScreenshotService;
 import com.guojiang.guoaicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -37,14 +35,10 @@ import com.mybatisflex.spring.service.impl.ServiceImpl;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import java.io.File;
-import java.io.IOException;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -74,9 +68,12 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private StreamHandlerExecutor streamHandlerExecutor;
-    
+
     @Resource
     private VueProjectBuilder vueProjectBuilder;
+
+    @Resource
+    private ScreenshotService screenshotService;
 
     /**
      * 创建应用
@@ -100,8 +97,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         //TODO 暂时设置为 VUE_PROJECT 生成，便于前端直接测试
         app.setCodeGenType(CodeGenTypeEnum.VUE_PROJECT.getValue());
         app.setPriority(0); // 默认非精选
-        // 默认随机封面
-        app.setCover("https://picsum.photos/300/220");
+//        // 默认随机封面
+//        app.setCover("https://picsum.photos/300/220");
         boolean result = save(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "系统繁忙，请稍候重试！");
         return app.getId();
@@ -480,12 +477,12 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         }
         // 7. Vue 项目特殊处理，执行构建
         CodeGenTypeEnum codeGenTypeEnum = CodeGenTypeEnum.getEnumByValue(codeGenType);
-        if( codeGenTypeEnum == CodeGenTypeEnum.VUE_PROJECT) {
+        if (codeGenTypeEnum == CodeGenTypeEnum.VUE_PROJECT) {
             // 确保部署的时候是最新的，部署前再执行一次构建
             boolean buildProject = vueProjectBuilder.buildProject(sourceDirPath);
             ThrowUtils.throwIf(!buildProject, ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请稍候重试");
             // 检查 dist 目录是否存在
-            File disDir = new File(sourceDirPath,"dist");
+            File disDir = new File(sourceDirPath, "dist");
             ThrowUtils.throwIf(!disDir.exists() || !disDir.isDirectory(), ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请稍候重试");
             // 复制文件到部署目录
             sourceDir = disDir;
@@ -507,6 +504,31 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         boolean updateResult = updateById(updateApp);
         ThrowUtils.throwIf(!updateResult, ErrorCode.OPERATION_ERROR, "更新应用部署信息，请稍候重试");
         // 10. 返回可访问的 URL 地址
-        return String.format("%s/%s", AppConstant.CODE_DEPLOY_HOST, deployKey);
+        String appDeployUrl = String.format("%s/%s", AppConstant.CODE_DEPLOY_HOST, deployKey);
+        // 11. 异步调用截图服务，生成截图并更新应用封面
+        generateAppScreenshotAsync(appId, appDeployUrl);
+        return appDeployUrl;
+    }
+
+    /**
+     * 异步生成应用封面图
+     *
+     * @param appId
+     * @param appDeployUrl
+     */
+    @Override
+    public void generateAppScreenshotAsync(Long appId, String appDeployUrl) {
+        // 启动虚拟线程
+        Thread.startVirtualThread(() -> {
+            // 调用截图服务
+            String screenshotUrl = screenshotService.generateAndUploadScreenshot(appDeployUrl);
+            ThrowUtils.throwIf(StrUtil.isBlank(screenshotUrl), ErrorCode.SYSTEM_ERROR, "封面生成失败，请稍候重试");
+            // 更新数据库中的封面地址
+            App app = new App();
+            app.setId(appId);
+            app.setCover(screenshotUrl);
+            boolean updateResult = this.updateById(app);
+            ThrowUtils.throwIf(!updateResult, ErrorCode.OPERATION_ERROR, "更新应用封面失败，请稍候重试");
+        });
     }
 }
