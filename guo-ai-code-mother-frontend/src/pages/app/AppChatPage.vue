@@ -4,6 +4,9 @@
     <div class="header-bar">
       <div class="header-left">
         <h1 class="app-name">{{ appInfo?.appName || '网站生成器' }}</h1>
+        <a-tag v-if="appInfo?.codeGenType" color="blue" class="code-gen-type-tag">
+          {{ formatCodeGenType(appInfo.codeGenType) }}
+        </a-tag>
       </div>
       <div class="header-right">
         <a-button type="default" @click="showAppDetail">
@@ -166,7 +169,7 @@ import {
   deleteMyApp as deleteAppApi,
 } from '@/api/appController'
 import { listAppChatHistory } from '@/api/chatHistoryController'
-import { CodeGenTypeEnum } from '@/utils/codeGenTypes'
+import { CodeGenTypeEnum, formatCodeGenType } from '@/utils/codeGenTypes'
 import request from '@/request'
 
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
@@ -552,21 +555,21 @@ const downloadCode = async () => {
     // console.log('Content-Disposition:', contentDisposition);
 
     // 优先使用后端返回的文件名，否则用默认格式
-    const matchResult = contentDisposition?.match(/filename="(.+)"/);
-    let fileName;
-    if(matchResult){
-      fileName = matchResult[1];
-    }else{
-        // 处理默认文件名：app-前8位_日期.zip
-          const appIdPrefix = appId.value.substring(1, 7); // 截取appId 从第二位开始六位数字
-          const formatDate = (date: Date) => {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, '0');
-          const day = String(date.getDate()).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-      };
-       const currentDate = formatDate(new Date()); // 格式化当前日期
-       fileName = `AppCodeF-${appIdPrefix}_${currentDate}.zip`;
+    const matchResult = contentDisposition?.match(/filename="(.+)"/)
+    let fileName
+    if (matchResult) {
+      fileName = matchResult[1]
+    } else {
+      // 处理默认文件名：app-前8位_日期.zip
+      const appIdPrefix = appId.value.substring(1, 7) // 截取appId 从第二位开始六位数字
+      const formatDate = (date: Date) => {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, '0')
+        const day = String(date.getDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+      }
+      const currentDate = formatDate(new Date()) // 格式化当前日期
+      fileName = `AppCodeF-${appIdPrefix}_${currentDate}.zip`
     }
     // 下载文件
     const blob = await response.blob()
@@ -851,6 +854,10 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   border: none;
+}
+
+.code-gen-type-tag {
+  font-size: 12px;
 }
 
 /* 响应式设计 */

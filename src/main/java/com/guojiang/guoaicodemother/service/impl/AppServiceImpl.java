@@ -6,6 +6,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
+import com.guojiang.guoaicodemother.ai.AiCodeGenTypeRoutingService;
 import com.guojiang.guoaicodemother.common.DeleteRequest;
 import com.guojiang.guoaicodemother.constant.AppConstant;
 import com.guojiang.guoaicodemother.core.AiCodeGeneratorFacade;
@@ -74,6 +75,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private ScreenshotService screenshotService;
+    
+    @Resource
+    private AiCodeGenTypeRoutingService aiCodeGenTypeRoutingService;
 
     /**
      * 创建应用
@@ -94,8 +98,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         app.setUserId(loginUser.getId());
         // 应用名称默认前十二个字符
         app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
-        //TODO 暂时设置为 VUE_PROJECT 生成，便于前端直接测试
-        app.setCodeGenType(CodeGenTypeEnum.VUE_PROJECT.getValue());
+        // 调用 AI 代码生成类型智能路由服务，直接返回代码生成类型枚举
+        CodeGenTypeEnum codeGenTypeEnum = aiCodeGenTypeRoutingService.routeCodeGenType(initPrompt);
+        app.setCodeGenType(codeGenTypeEnum.getValue());
         app.setPriority(0); // 默认非精选
 //        // 默认随机封面
 //        app.setCover("https://picsum.photos/300/220");
