@@ -2,6 +2,7 @@ package com.guojiang.guoaicodemother.ai;
 
 import com.guojiang.guoaicodemother.model.enums.CodeGenTypeEnum;
 import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.UserMessage;
 
 /**
  * AI 代码生成类型智能路由服务
@@ -17,5 +18,5 @@ public interface AiCodeGenTypeRoutingService {
      * @return 代码生成类型枚举
      */
     @SystemMessage(fromResource = "prompt/codegen-routing-system-prompt.txt")
-    CodeGenTypeEnum routeCodeGenType(String userPrompt);
+    CodeGenTypeEnum routeCodeGenType(@UserMessage String userPrompt);
 }

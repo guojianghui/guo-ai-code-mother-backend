@@ -340,6 +340,10 @@ const loadChatHistory = async (isLoadMore = false) => {
         lastCreateTime.value = chatHistories[chatHistories.length - 1]?.createTime
         // 检查是否还有更多历史
         hasMoreHistory.value = chatHistories.length === 10
+        // 滚动到底部
+        nextTick(() => {
+          scrollToBottom()
+        })
       } else {
         hasMoreHistory.value = false
       }
